@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
 <suite name="ClinicScheduleMiniSuite" verbose="1">
-    <test name="ServletTests">
-        <!--
-            Nếu muốn lọc group trực tiếp trong XML, bỏ comment khối <groups> bên dưới:
-            <groups>
-                <run>
-                    <include name="smoke"/>
-                </run>
-            </groups>
-        -->
+    <listeners>
+        <listener class-name="com.demo.testng.ExtentTestNGListener"/>
+    </listeners>
+    <test name="SmokeServletTests">
+        <groups>
+            <run>
+                <include name="smoke"/>
+            </run>
+        </groups>
         <packages>
             <package name="com.demo.testng"/>
         </packages>

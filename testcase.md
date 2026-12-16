@@ -1,30 +1,70 @@
 # Danh sách Test Case — Clinic Schedule Mini (SOF309)
 
+> Tài liệu này được thiết kế dựa trên đặc tả chuẩn [BUSINESS_RULES.md](file:///c:/Users/kimba/Documents/GitHub/SOF309-FIN/BUSINESS_RULES.md), cấu hình Maven tại [pom.xml](file:///c:/Users/kimba/Documents/GitHub/SOF309-FIN/pom.xml) và mẫu tại [EXAMPLE_testcase.md](file:///c:/Users/kimba/Documents/GitHub/SOF309-FIN/EXAMPLE_testcase.md).
+> Các test case đối chiếu trực tiếp với mã nguồn trong `src/main/` để ghi nhận trạng thái kỳ vọng và các lỗi đã phát hiện (Seeded Bugs) theo nguyên tắc **Single Source of Truth**.
+
+---
+
 ## 1. Bảng tổng hợp
+
 | Bộ kiểm thử | Số lượng yêu cầu | Số lượng thực hiện | Ghi chú |
 | :--- | :---: | :---: | :--- |
-| JUnit 5 (`com.demo.junit`) | ≥ 12 | ... | Service & Phân vùng/Giá trị biên |
-| TestNG (`com.demo.testng`) | ≥ 8 (≥ 3 `smoke`) | ... | Servlet + Mockito |
-| Selenium POM (`com.demo.selenium`) | ≥ 8 | ... | E2E UI + Screenshot |
-| **Tổng cộng** | **≥ 28** | **...** | |
+| JUnit 5 (`com.demo.junit`) | ≥ 12 | 15 | Service (`AuthService`, `ClinicService`, `BillingService`) — Phân vùng & Giá trị biên |
+| TestNG (`com.demo.testng`) | ≥ 8 (≥ 3 `smoke`) | 10 (4 `smoke`, 6 `regression`) | Servlet (`LoginServlet`, `RegisterServlet`, `LogoutServlet`, `ServiceServlet`) + Mockito |
+| Selenium POM (`com.demo.selenium`) | ≥ 8 | 9 | E2E UI (`login.jsp`, `register.jsp`, `services.jsp`) + Screenshot |
+| **Tổng cộng** | **≥ 28** | **34** | Bao gồm 3 test case phát hiện lỗi sai khác so với `BUSINESS_RULES.md` |
 
 ---
 
 ## 2. JUnit 5 Test Cases (`AuthService`, `ClinicService`, `BillingService`)
+
 | ID | Tên Test Case | Điều kiện / Input | Expected Result | Actual Result | Trạng thái |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| TC_JU_01 | Đăng nhập thành công với tài khoản hợp lệ | `username="admin", password="Admin123"` | Trả về đối tượng `User` có `role="ADMIN"` | ... | ... |
+| TC_JU_01 | Đăng nhập thành công với tài khoản hợp lệ (`BR-AUTH-01`) | `username = "admin"`, `password = "Admin123"` (hoặc `" admin "` có khoảng trắng hai đầu) | Trả về đối tượng `User` có `username="admin"`, `role="ADMIN"`, `active=true` | Trả về `User` hợp lệ | Pass (theo code) |
+| TC_JU_02 | Đăng nhập thất bại khi input rỗng, `null` hoặc sai thông tin (`BR-AUTH-01`) | `("admin", "Wrong123")`, `("unknown", "Admin123")`, `("", "Admin123")`, `(null, "Admin123")`, `("admin", "")` | Trả về `null` cho tất cả các trường hợp trên | Trả về `null` | Pass (theo code) |
+| TC_JU_03 | Đăng nhập với tài khoản bị khóa (`BR-AUTH-01`) | `username = "locked"`, `password = "Locked123"` (`active = false` trong `users.csv`) | Ném `IllegalStateException` với thông báo `"Tài khoản đã bị khóa"` | Ném `IllegalStateException("Tài khoản đã bị khóa")` | Pass (theo code) |
+| TC_JU_04 | Kiểm tra quy tắc mật khẩu `isValidPassword` theo biên & phân vùng (`BR-AUTH-02`) | Hợp lệ: `"Abc123"` (6 ký tự), `"A1" + "a".repeat(30)` (32 ký tự). Không hợp lệ: `null`, `"Ab123"` (5 ký tự), `"A1" + "a".repeat(31)` (33 ký tự), `"Abc 123"` (có khoảng trắng), `"Abcdef"` (thiếu số), `"123456"` (thiếu chữ) | Các giá trị hợp lệ trả về `true`; các giá trị không hợp lệ trả về `false` | Đúng theo quy tắc `6–32` ký tự, không khoảng trắng, có chữ & số | Pass (theo code) |
+| TC_JU_05 | Đăng ký tài khoản mới thành công (`BR-AUTH-03`) | `username = " new_user01 "`, `email = " newuser01@clinic.vn "`, `password = "Pass123"`, `confirmPassword = "Pass123"` | Trả về `User` mới đã trim `username`/`email`, `role = "USER"`, `active = true` và được lưu vào `DataStore` | Tạo và lưu `User` mới thành công | Pass (theo code) |
+| TC_JU_06 | Đăng ký thất bại khi vi phạm định dạng hoặc trùng dữ liệu (`BR-AUTH-03`) | Username `"ab"` (< 3 ký tự) hoặc trùng `"admin"`; Email `"invalid-email"` hoặc trùng `"admin@clinic.vn"`; Password `"123456"`; `confirmPassword` không khớp `"Pass999"` | Ném `IllegalArgumentException` cho từng trường hợp vi phạm | Ném `IllegalArgumentException` tương ứng | Pass (theo code) |
+| TC_JU_07 | Tạo mới dịch vụ khám hợp lệ và chuẩn hóa dữ liệu (`BR-SVC-02`, `03`, `04`, `05`, `06`) | `code = " dv-006 "`, `name = " Đo Điện Tâm Đồ "`, `fee = 200_000`, `quota = 0`, `department = " Tim mạch "` | Lưu thành công, `code` được chuẩn hóa thành `"DV-006"`, `name` và `department` được `trim()`, `quota = 0` hợp lệ | Tạo dịch vụ mới thành công | Pass (theo code) |
+| TC_JU_08 | Tạo dịch vụ thất bại khi mã dịch vụ sai định dạng hoặc trùng mã (`BR-SVC-02`) | `code = "DV"` (< 3 ký tự), `"DV@01"` (ký tự đặc biệt), `""`, `null`, hoặc `"dv-001"` (trùng `"DV-001"` không phân biệt hoa/thường) | Ném `IllegalArgumentException` | Ném `IllegalArgumentException` | Pass (theo code) |
+| TC_JU_09 | Kiểm tra giá trị biên `fee`, `quota`, `name`, `department` khi tạo dịch vụ (`BR-SVC-03`..`06`) | Biên hợp lệ: `fee = 50_000_000`, `quota = 200`, `name` 2 ký tự, `department` 2 ký tự. Ngoài biên: `fee = 0`, `fee = -100`, `fee = 50_000_001`, `quota = -1`, `quota = 201`, `name` 1 ký tự, `department` 51 ký tự | Hợp lệ lưu thành công; ngoài biên ném `IllegalArgumentException` | Kiểm tra biên đúng theo đặc tả | Pass (theo code) |
+| TC_JU_10 | Cập nhật và xóa dịch vụ (`BR-SVC-07`) | `update(1, "DV-001", "Khám Nội VIP", 300_000, 25, "Nội khoa")` (giữ nguyên mã cũ); `update(999, ...)` (ID không tồn tại); `delete(999)` | `update` ID `1` giữ nguyên mã thành công; `update`/`delete` với ID `999` ném `IllegalArgumentException` | Đúng theo đặc tả | Pass (theo code) |
+| TC_JU_11 | Tìm kiếm dịch vụ theo từ khóa (`BR-SVC-07`) | `search(null)`, `search("   ")`, `search("nội")` (khớp `name` và `department` không phân biệt hoa/thường), `search("dv-002")` (khớp `code`) | `null`/rỗng trả về toàn bộ danh sách; từ khóa lọc đúng theo `code`, `name`, `department` | Trả về danh sách khớp chính xác | Pass (theo code) |
+| TC_JU_12 | Tính viện phí thất bại khi đầu vào không hợp lệ (`BR-BILL-01`, `BR-BILL-03`) | `fee = 0` hoặc `-1000`; `qty = 0` hoặc `qty = 51`; `insuranceCode = "PROMO50"` | Ném `IllegalArgumentException` với thông báo lỗi tương ứng | Ném `IllegalArgumentException` | Pass (theo code) |
+| TC_JU_13 | Tính viện phí giảm giá theo gói số lượt không có bảo hiểm (`BR-BILL-02`, `BR-BILL-04`) | `fee = 100_000`, `insuranceCode = null`: `qty = 2` (0%), `qty = 3` (10%), `qty = 5` (10%), `qty = 6` (15%), `qty = 50` (15%) | Trả về lần lượt: `200_000`, `270_000`, `450_000`, `510_000`, `4_250_000` | Tính đúng theo 3 mức `0%`, `10%`, `15%` | Pass (theo code) |
+| TC_JU_14 | Tính viện phí áp dụng mã `BHYT20` (đạt ngưỡng & chạm trần) và `VIPCARE` (`BR-BILL-03`) | `BHYT20`: `(500_000, 3, "bhyt20")` -> `afterBulk=1_350_000`, giảm 20% (`270_000`); `(1_000_000, 6, "BHYT20")` -> `afterBulk=5_100_000`, chạm trần `600_000`. `VIPCARE`: `(100_000, 1, "vipcare")` -> giảm 30% (`30_000`); `(1_000_000, 6, "VIPCARE")` -> chạm trần `1_200_000` | Trả về lần lượt: `1_080_000`, `4_500_000`, `70_000`, `3_900_000` | Tính đúng trần giảm giá và kết quả làm tròn | Pass (theo code) |
+| TC_JU_15 | Áp dụng `BHYT20` tại biên ngưỡng `afterBulk < 1_000_000` nhưng `subtotal >= 1_000_000` (`BR-BILL-03`) | `fee = 350_000`, `qty = 3`, `insuranceCode = "BHYT20"` (`subtotal = 1_050_000`, `bulkDiscount = 10%` -> `afterBulk = 945_000 < 1_000_000`) | Theo `BR-BILL-03`, điều kiện áp dụng `BHYT20` là `afterBulk >= 1_000_000` nên không được giảm thêm, trả về `945_000` | Code thực tế kiểm tra `subtotal >= 1_000_000` nên giảm thêm 20% và trả về `756_000` | **Fail (Phát hiện Bug #1 trong `BillingService.java`)** |
 
 ---
 
 ## 3. TestNG Test Cases (`LoginServlet`, `RegisterServlet`, `LogoutServlet`, `ServiceServlet`)
+
 | ID | Group | Tên Test Case | Điều kiện / Mock | Expected Result | Actual Result | Trạng thái |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| TC_NG_01 | `smoke` | `LoginServlet.doGet` khi chưa đăng nhập | `session == null` | Forward về `/WEB-INF/views/login.jsp` | ... | ... |
+| TC_NG_01 | `smoke` | `LoginServlet.doGet` khi chưa đăng nhập (`BR-AUTH-04`) | `req.getSession(false)` trả về `null`, mock `RequestDispatcher("/WEB-INF/views/login.jsp")` | Forward tới `/WEB-INF/views/login.jsp` | Forward đúng view `login.jsp` | Pass (theo code) |
+| TC_NG_02 | `regression` | `LoginServlet.doGet` khi đã đăng nhập (`BR-AUTH-04`) | `session != null`, `session.getAttribute("currentUser")` khác `null` | Redirect tới `contextPath + "/services"`, không forward `login.jsp` | Redirect tới `/services` | Pass (theo code) |
+| TC_NG_03 | `smoke` | `LoginServlet.doPost` đăng nhập thành công (`BR-AUTH-04`) | Mock `authService.login("admin", "Admin123")` trả về đối tượng `User` | Tạo session (`getSession(true)`), `setAttribute("currentUser", user)`, redirect `/services` | Lưu `currentUser` và redirect `/services` | Pass (theo code) |
+| TC_NG_04 | `regression` | `LoginServlet.doPost` khi sai thông tin hoặc tài khoản bị khóa (`BR-AUTH-04`) | Case 1: `authService.login` trả về `null`; Case 2: `authService.login` ném `IllegalStateException("Tài khoản đã bị khóa")` | Set attribute `"error"` tương ứng, forward lại `/WEB-INF/views/login.jsp` | Set `error` và forward `login.jsp` | Pass (theo code) |
+| TC_NG_05 | `regression` | `RegisterServlet.doPost` thành công và thất bại (`BR-AUTH-04`) | Case 1: `authService.register(...)` thành công; Case 2: `authService.register(...)` ném `IllegalArgumentException("Email đã được sử dụng")` | Case 1: Redirect `/login?registered=true`. Case 2: Set attribute `"error"`, forward `/WEB-INF/views/register.jsp` | Xử lý đúng cả 2 nhánh | Pass (theo code) |
+| TC_NG_06 | `smoke` | `LogoutServlet.doGet` hủy phiên đăng nhập (`BR-AUTH-04`) | `req.getSession(false)` trả về `HttpSession` đang hoạt động | Gọi `session.invalidate()` và redirect tới `contextPath + "/login"` | Hủy session và redirect `/login` | Pass (theo code) |
+| TC_NG_07 | `regression` | `ServiceServlet.doGet` khi chưa đăng nhập (`BR-SVC-01`) | `req.getSession(false)` trả về `null` (hoặc `currentUser == null`) | Redirect tới `/login`, không gọi `clinicService.findAll()` hay `search()` | Redirect `/login`, không gọi service | Pass (theo code) |
+| TC_NG_08 | `smoke` | `ServiceServlet.doGet` khi đã đăng nhập và tìm kiếm (`BR-SVC-01`, `BR-SVC-07`) | `session` có `currentUser`, parameter `keyword = "Nội"` | Gọi `clinicService.search("Nội")`, set `services` và `keyword`, forward `/WEB-INF/views/services.jsp` | Gọi `search` và forward `services.jsp` | Pass (theo code) |
+| TC_NG_09 | `regression` | `ServiceServlet.doPost` thực hiện thêm, sửa, xóa khi đã đăng nhập (`BR-SVC-07`) | `session` có `currentUser`; lần lượt test `id` rỗng (`create`), `id="1"` (`update`), `action="delete"` (`delete`) | Gọi đúng `create` / `update` / `delete`, set attribute `"success"`, forward `/WEB-INF/views/services.jsp` | Thực thi đúng cả 3 thao tác CRUD | Pass (theo code) |
+| TC_NG_10 | `regression` | `ServiceServlet.doPost` khi chưa đăng nhập (`BR-SVC-01`) | `req.getSession(false)` trả về `null`, gửi `POST /services` (`action=delete`, `id=1` hoặc tạo mới) | Theo `BR-SVC-01`, phải redirect về `/login` và tuyệt đối không gọi `clinicService.delete(1)` hay `create(...)` | `doPost()` thiếu kiểm tra `isAuthenticated(req)` nên vẫn gọi `clinicService` và forward `services.jsp` | **Fail (Phát hiện Bug #2 trong `ServiceServlet.java`)** |
 
 ---
 
 ## 4. Selenium POM Test Cases (`login.jsp`, `register.jsp`, `services.jsp`)
+
 | ID | Tên Test Case | Các bước thực hiện | Expected Result | Actual Result | Trạng thái |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| TC_SE_01 | Đăng nhập thành công trên trình duyệt | Nhập `admin` / `Admin123` -> bấm `#btn-login` | Chuyển hướng `/services`, hiển thị `#welcome-user` | ... | ... |
+| TC_SE_01 | Đăng nhập thành công trên trình duyệt (`BR-AUTH-04`) | 1. Mở `/login`<br>2. Nhập `"admin"` vào `#username`, `"Admin123"` vào `#password`<br>3. Bấm `#btn-login` | Chuyển hướng tới `/services`, hiển thị `#welcome-user` chứa `"Xin chào, admin"` và bảng `#service-table` | Đăng nhập và chuyển hướng thành công | Pass (theo code) |
+| TC_SE_02 | Đăng nhập thất bại với tài khoản bị khóa (`BR-AUTH-01`, `BR-AUTH-04`) | 1. Mở `/login`<br>2. Nhập `"locked"` vào `#username`, `"Locked123"` vào `#password`<br>3. Bấm `#btn-login` | Ở lại trang `/login`, hiển thị `#error-msg` chứa thông báo `"Tài khoản đã bị khóa"` | Hiển thị `#error-msg` đúng thông báo | Pass (theo code) |
+| TC_SE_03 | Đăng ký tài khoản mới thành công trên `register.jsp` (`BR-AUTH-03`, `BR-AUTH-04`) | 1. Từ `/login`, bấm `#link-register` để tới `/register`<br>2. Nhập `username="user_e2e"`, `email="usere2e@clinic.vn"`, `password="Pass123"`, `confirmPassword="Pass123"`<br>3. Bấm `#btn-register` | Chuyển hướng tới `/login?registered=true`, hiển thị `#success-msg` | Tạo tài khoản và chuyển hướng về `/login?registered=true` | Pass (theo code) |
+| TC_SE_04 | Đăng ký thất bại khi mật khẩu xác nhận không khớp (`BR-AUTH-03`) | 1. Mở `/register`<br>2. Nhập `username="user_fail"`, `email="fail@clinic.vn"`, `password="Pass123"`, `confirmPassword="Pass999"`<br>3. Bấm `#btn-register` | Ở lại `/register`, hiển thị `#error-msg` báo xác nhận mật khẩu không khớp | Hiển thị `#error-msg` trên `register.jsp` | Pass (theo code) |
+| TC_SE_05 | Chặn truy cập trực tiếp `/services` khi chưa đăng nhập (`BR-SVC-01`) | 1. Mở trình duyệt sạch (chưa có session)<br>2. Truy cập trực tiếp URL `/services` | Tự động chuyển hướng về `/login` | Chuyển hướng về `/login` | Pass (theo code) |
+| TC_SE_06 | Thêm mới dịch vụ hợp lệ trên `services.jsp` (`BR-SVC-02`..`07`) | 1. Đăng nhập thành công vào `/services`<br>2. Nhập `#code="DV-006"`, `#name="Đo Điện Tâm Đồ"`, `#fee="200000"`, `#quota="10"`, `#department="Tim mạch"`<br>3. Bấm `#btn-save` | Hiển thị `#success-msg` `"Thêm dịch vụ mới thành công"`, bảng `#service-table` xuất hiện dòng có `data-service-code="DV-006"` | Thêm mới và hiển thị trên bảng thành công | Pass (theo code) |
+| TC_SE_07 | Tìm kiếm dịch vụ theo từ khóa trên `services.jsp` (`BR-SVC-07`) | 1. Đăng nhập vào `/services`<br>2. Nhập `"Siêu Âm"` vào `#search-input`<br>3. Bấm `#btn-search` | Bảng `#service-table` chỉ hiển thị dịch vụ khớp (`DV-002 - Siêu Âm Ổ Bụng`), ẩn các dịch vụ không khớp | Lọc bảng đúng theo từ khóa | Pass (theo code) |
+| TC_SE_08 | Cập nhật dịch vụ hiện có bằng nút Sửa trên `services.jsp` (`BR-SVC-07`) | 1. Đăng nhập vào `/services`<br>2. Bấm nút `#btn-edit-1` ở dòng `DV-001`<br>3. Kiểm tra `#service-id` nhận giá trị `1`, sửa `#name` thành `"Khám Nội Tổng Quát VIP"`<br>4. Bấm `#btn-save` | Cập nhật đúng bản ghi ID `1`, hiển thị `#success-msg` `"Cập nhật dịch vụ thành công"`, không tạo bản ghi mới | Trên `services.jsp`, input `#service-id` đặt `name="serviceId"` thay vì `name="id"` nên `ServiceServlet.doPost()` nhận `id=null`, thực hiện `create` và báo lỗi `#error-msg` `"Mã dịch vụ đã tồn tại: DV-001"` | **Fail (Phát hiện Bug #3 trong `services.jsp`)** |
+| TC_SE_09 | Xóa dịch vụ và Đăng xuất khỏi hệ thống (`BR-SVC-07`, `BR-AUTH-04`) | 1. Đăng nhập vào `/services`<br>2. Bấm `#btn-delete-4` (dòng `DV-004`)<br>3. Xác nhận dòng `DV-004` biến mất và có `#success-msg`<br>4. Bấm `#btn-logout`, sau đó thử truy cập lại `/services` | Xóa dịch vụ thành công; sau khi bấm `#btn-logout` chuyển hướng về `/login`, truy cập lại `/services` bị đẩy về `/login` | Xóa dịch vụ và đăng xuất thành công | Pass (theo code) |
