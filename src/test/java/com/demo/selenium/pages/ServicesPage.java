@@ -78,6 +78,7 @@ public class ServicesPage {
         driver.findElement(searchInput).clear();
         driver.findElement(searchInput).sendKeys(keyword);
         driver.findElement(searchButton).click();
+        wait.until(ExpectedConditions.urlContains("keyword="));
     }
 
     public void logout() {
