@@ -73,6 +73,7 @@ class ServicesSeleniumTest extends BaseSeleniumTest {
         ServicesPage servicesPage = loginAsAdmin();
         servicesPage.fillServiceForm(code, "Dịch vụ xóa tạm", "150000", "5", "Nội khoa");
         servicesPage.clickSave();
+        assertTrue(servicesPage.getSuccessMessage().contains("Thêm dịch vụ mới thành công"));
         assertTrue(servicesPage.hasServiceCode(code));
 
         servicesPage.clickDeleteByCode(code);

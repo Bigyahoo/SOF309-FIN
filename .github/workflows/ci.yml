@@ -34,7 +34,8 @@ jobs:
 
       - name: Start AppServer in background for Selenium
         run: |
-          mvn -B compile exec:java -Dport=8080 > target/appserver.log 2>&1 &
+          mvn -B -q compile dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/runtime-cp.txt
+          java -cp "target/classes:$(cat target/runtime-cp.txt)" -Dport=8080 com.demo.AppServer > target/appserver.log 2>&1 &
           for i in $(seq 1 30); do
             if curl -sSf http://localhost:8080/login > /dev/null; then
               echo "AppServer is up!"
